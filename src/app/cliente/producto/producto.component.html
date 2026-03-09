@@ -1,0 +1,74 @@
+<app-navbar></app-navbar>
+
+<!-- Hero Section (igual que home) -->
+<section class="hero-section productos-hero">
+  <div class="hero-content">
+    <!-- --BY SHE: Separar texto centrado de categorías -->
+    <div class="hero-text">
+      <h1>Nuestros Musgos</h1>
+      <p>Descubre nuestra colección de musgos naturales y preservados.</p>
+    </div>
+    <!-- --she -->
+
+    <!-- --BY SHE: Añadir tabs de categorías debajo del banner -->
+    <div class="category-tabs">
+      <a class="tab" routerLink="/producto" [class.active]="categoriaActual === 'todos'">Todos</a>
+      <a class="tab" routerLink="/producto/musgo-vivo" [class.active]="categoriaActual === 'Musgo Vivo'">Musgo vivo</a>
+      <a class="tab" routerLink="/producto/musgo-deshidratado" [class.active]="categoriaActual === 'Musgo Deshidratado'">Musgo deshidratado</a>
+    </div>
+    <!-- --she -->
+
+    <!-- --BY SHE: Barra de búsqueda trasladada al navbar; se deja en comentario -->
+    <!-- <div class="search-bar">
+      <input type="text" placeholder="Buscar productos..."
+             (input)="onSearchChange($any($event.target).value)" />
+    </div> -->
+    <!-- --she -->
+  </div>
+</section>
+
+<!-- Sección de Productos -->
+<section class="productos-destacados">
+  <!-- --BY SHE: Título dinámico de la sección -->
+  <h2>{{ categoriaActual === 'todos' ? 'Todos los Productos' : categoriaActual }}</h2>
+  <!-- --she -->
+
+  <!-- Mensaje de carga -->
+  <div *ngIf="productosDestacados.length === 0; else productosTemplate" class="text-center py-4">
+    <div class="spinner-border text-success" role="status">
+      <span class="visually-hidden">Cargando productos...</span>
+    </div>
+    <p class="mt-2">Cargando productos...</p>
+  </div>
+
+  <!-- Grid de productos -->
+  <ng-template #productosTemplate>
+    <div class="productos-grid">
+      <div class="producto-card" *ngFor="let producto of productosDestacados">
+        <!-- Imagen del producto -->
+        <img
+          [src]="producto.imagenUrl"
+          [alt]="producto.nombreProducto"
+          (error)="handleImageError($event)"
+        />
+        <!-- Nombre -->
+        <h3>{{ producto.nombreProducto }}</h3>
+        <!-- Descripción -->
+        <p>{{ producto.descripcion || 'Sin descripción' }}</p>
+        <!-- Precio -->
+        <p><strong>{{ producto.precioUnitario | soles }}</strong></p>
+        <!-- Acciones -->
+        <div class="card-actions">
+          <button class="btn-view" [routerLink]="['/productos', producto.idProducto]">
+            Ver producto
+          </button>
+          <button class="btn-add" (click)="addToCart(producto)">
+            <i class="bi bi-cart-plus"></i> Añadir
+          </button>
+        </div>
+      </div>
+    </div>
+  </ng-template>
+</section>
+
+<app-footer></app-footer>

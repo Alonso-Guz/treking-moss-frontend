@@ -1,0 +1,103 @@
+<div class="layout-container">
+  <!-- Sidebar ADMIN -->
+  <aside class="custom-sidebar">
+    <!-- <h4 class="brand-title">
+      <i class="bi bi-brightness-alt-high"></i> The King Moss
+    </h4> -->
+    
+    <!-- Logo -->
+  <div class="nav-logo">
+    <i class="bi bi-brightness-alt-high icon-logo"></i>
+    <a [routerLink]="['inicio']">TheKingMoss</a>
+  </div>
+
+    <ul class="custom-nav">
+      <li>
+        <a class="custom-nav-link" [routerLink]="['inicio']" routerLinkActive="active">
+          <i class="bi bi-speedometer"></i> Dashboard
+        </a>
+      </li>
+      <li>
+        <a class="custom-nav-link" [routerLink]="['listar-categoria']" routerLinkActive="active">
+          <i class="bi bi-tags"></i> Categorías
+        </a>
+      </li>
+      <li>
+        <a class="custom-nav-link" [routerLink]="['listar-producto']" routerLinkActive="active">
+          <i class="bi bi-box-seam"></i> Productos
+        </a>
+      </li>
+      <li>
+        <a class="custom-nav-link" [routerLink]="['listar-pedido']" routerLinkActive="active">
+          <i class="bi bi-receipt"></i> Pedidos
+        </a>
+      </li>
+      <li>
+        <a class="custom-nav-link" [routerLink]="['listar-documentos']" routerLinkActive="active">
+          <i class="bi bi-file-text"></i> Documentos De Identidad
+        </a>
+      </li>
+      <li>
+        <a class="custom-nav-link" [routerLink]="['listar-direccion']" routerLinkActive="active">
+          <i class="bi bi-geo-alt"></i> Direcciones
+        </a>
+      </li>
+      <li>
+        <a class="custom-nav-link" [routerLink]="['listar-mensajes']" routerLinkActive="active">
+          <i class="bi bi-geo-alt"></i> Contacto
+        </a>
+      </li>
+    </ul>
+
+    <a (click)="logout()" class="logout-btn">
+      <i class="bi bi-box-arrow-right"></i> Cerrar Sesión
+    </a>
+  </aside>
+
+  <!-- Main content -->
+  <main class="custom-main">
+    <!-- Header -->
+    <nav class="custom-navbar">
+      <div class="navbar-content">
+        <form class="search-form">
+          <input type="search" class="search-input" placeholder="🔍 Buscar..." />
+        </form>
+
+        <!-- Usuario -->
+        <div class="dropdown">
+          <div id="userDropdown" data-bs-toggle="dropdown" style="cursor: pointer">
+            <img src="images/undraw_profile_2.svg" alt="Perfil" class="user-img" />
+          </div>
+          <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+            <li>
+              <a class="dropdown-item" [routerLink]="['/profile']">
+                <i class="bi bi-person-circle"></i> Perfil
+              </a>
+            </li>
+            <li>
+              <a class="dropdown-item" [routerLink]="['/inbox']">
+                <i class="bi bi-inbox"></i> Bandeja de Entrada
+              </a>
+            </li>
+            <li><hr class="dropdown-divider" /></li>
+            <li>
+              <a (click)="logout()" class="logout-btn">
+                <i class="bi bi-box-arrow-right"></i> Cerrar Sesión
+              </a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Contenido dinámico -->
+    <section class="main-content">
+      <router-outlet></router-outlet>
+    </section>
+
+    <!-- Footer -->
+    <footer class="custom-footer">
+      <small>© {{ currentYear }} {{ companyName }}</small>
+    </footer>
+  </main>
+</div>

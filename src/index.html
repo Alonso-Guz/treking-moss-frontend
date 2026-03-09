@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>ThekingmossFrontendAngular</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+</head>
+<body>
+  <app-root></app-root>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+
+
+
+
+
+
+  <script>
+     // Guardar la instancia del chatbot globalmente
+  window.watsonAssistantInstance = null;
+    window.watsonAssistantChatOptions = {
+      integrationID: "1613a636-c668-44b9-b41d-eda3e2a27067", // The ID of this integration.
+      region: "us-south", // The region your integration is hosted in.
+      serviceInstanceID: "8ed4eb65-f30d-4d2d-bc85-84109390682f", // The ID of your service instance.
+    
+
+
+
+
+
+
+  //  serviceInstanceID: "23e979c4-c06e-4366-9aac-1647b7361338", // The ID of your service instance.
+    onLoad: async (instance) => { 
+      console.log('🚀🚀🚀 Watson Assistant onLoad ejecutado');
+      window.watsonAssistantInstance = instance;
+      console.log('✅ Instancia de Watson guardada:', instance);
+      await instance.render();
+      console.log('✅ Watson Assistant renderizado correctamente');
+      console.log('🔧 Iniciando configuración de listeners...');
+      //she login
+      // Variables para detectar login automático desde el chat
+      let lastLoginAttempt = 0;
+      const LOGIN_COOLDOWN = 3000; // 3 segundos entre intentos
+      
+      // Variables para capturar username y password desde mensajes del usuario
+      let pendingUsername = null;
+      let waitingForUsername = false;
+      let waitingForPassword = false;
+      let lastBotMessage = '';
+      
+      // Función para verificar y hacer login si hay username y password en el contexto
+      function checkAndPerformLogin(context) {
+        const now = Date.now();
+        if (now - lastLoginAttempt < LOGIN_COOLDOWN) {
+          return; // Evitar múltiples intentos muy seguidos
+        }
+        
+        // Buscar variables de username y password en el contexto de Watson
+        const variables = context?.variables || context || {};
+        
+        // Intentar múltiples formatos de nombres de variables
+        const username = variables.username || 
+                        variables['username'] || 
+                        variables['@username'] ||
+                        variables['$username'] ||
+                        context.username ||
+                        null;
+        
+        const password = variables.password || 
+                        variables['password'] || 
+                        variables['@password'] ||
+                        variables['$password'] ||
+                        context.password ||
+                        null;
+        
+        // Si tenemos ambos valores y son strings no vacíos, hacer login
+        if (username && password && 
+            typeof username === 'string' && 
+            typeof password === 'string' &&
+            username.trim() !== '' && 
+            password.trim() !== '') {
+          
+          console.log('🔐 Login automático detectado desde contexto de Watson:', { username, password: '***' });
+          lastLoginAttempt = now;
+          
+          // Disparar evento de login
+          const customEvent = new CustomEvent('watson-login', { 
+            detail: {
+              username: username.trim(),
+              password: password.trim()
+            }
+          });
+          window.dispatchEvent(customEvent);
+          
+          // Limpiar estado
+          pendingUsername = null;
+          waitingForUsername = false;
+          waitingForPassword = false;
+        }
+      }
+      
+      // Función para detectar si el bot está preguntando por username o password
+      function detectLoginPrompt(botMessage) {
+        if (!botMessage || typeof botMessage !== 'string') return;
+        
+        const message = botMessage.toLowerCase();
+        
+        // Detectar si pregunta por username
+        if (message.includes('usuario') || message.includes('username') || 
+            message.includes('nombre de usuario') || message.includes('ingrese su nombre')) {
+          waitingForUsername = true;
+          waitingForPassword = false;
+          pendingUsername = null;
+          console.log('🔐 Bot preguntó por username, esperando respuesta...');
+        }
+        
+        // Detectar si pregunta por password/contraseña
+        if (message.includes('contraseña') || message.includes('password') || 
+            message.includes('clave') || message.includes('ingrese su contraseña')) {
+          waitingForPassword = true;
+          waitingForUsername = false;
+          console.log('🔐 Bot preguntó por password, esperando respuesta...');
+        }
+      }
+      
+      // Función para procesar mensaje del usuario y hacer login si tenemos ambos valores
+      function processUserMessageForLogin(userMessage) {
+        if (!userMessage || typeof userMessage !== 'string') {
+          console.log('⚠️ Mensaje del usuario inválido:', userMessage);
+          return;
+        }
+        
+        const message = userMessage.trim();
+        if (message === '') {
+          console.log('⚠️ Mensaje del usuario vacío');
+          return;
+        }
+        
+        console.log('🔍 Procesando mensaje del usuario para login:', message);
+        console.log('🔍 Estado: waitingForUsername=' + waitingForUsername + ', waitingForPassword=' + waitingForPassword + ', pendingUsername=' + pendingUsername);
+        
+        // Si estamos esperando username
+        if (waitingForUsername && !pendingUsername) {
+          pendingUsername = message;
+          waitingForUsername = false;
+          console.log('✅ Username capturado:', pendingUsername);
+          return;
+        }
+        
+        // Si estamos esperando password y ya tenemos username
+        if (waitingForPassword && pendingUsername) {
+          const password = message;
+          console.log('✅ Password capturado:', password);
+          console.log('✅ Haciendo login con:', { username: pendingUsername, password: '***' });
+          
+          const now = Date.now();
+          if (now - lastLoginAttempt > LOGIN_COOLDOWN) {
+            lastLoginAttempt = now;
+            
+            // Disparar evento de login
+            const customEvent = new CustomEvent('watson-login', { 
+              detail: {
+                username: pendingUsername.trim(),
+                password: password.trim()
+              }
+            });
+            
+            console.log('🚀 Disparando evento watson-login:', customEvent.detail);
+            window.dispatchEvent(customEvent);
+            console.log('✅ Evento watson-login disparado correctamente');
+            
+            // Limpiar estado
+            pendingUsername = null;
+            waitingForUsername = false;
+            waitingForPassword = false;
+          } else {
+            console.log('⏳ Esperando cooldown antes de intentar login de nuevo');
+          }
+        } else {
+          console.log('⚠️ No se puede procesar login - Estado incorrecto');
+        }
+      }
+      //she fin d  captura de login
+    
+      // Escuchar eventos personalizados del chatbot
+      // Cuando Watson envía un evento con tipo 'login' desde una acción
+      instance.on({ 
+        type: 'customResponse', 
+        handler: function(event) {
+          console.log('Evento recibido de Watson:', event);
+          
+          // Verificar si el evento contiene datos de login
+          if (event.data) {
+            // Si Watson envía un evento con type: 'login'
+            if (event.data.type === 'login' || event.type === 'login') {
+              const loginData = {
+                username: event.data.username || event.username,
+                password: event.data.password || event.password
+              };
+              
+              if (loginData.username && loginData.password) {
+                // Disparar evento personalizado del DOM para que Angular lo escuche
+                const customEvent = new CustomEvent('watson-login', { 
+                  detail: loginData 
+                });
+                window.dispatchEvent(customEvent);
+              }
+            }
+          }
+        }
+      });
+      
+      // También escuchar eventos de tipo 'userDefined' (alternativa)
+      instance.on({ 
+        type: 'userDefined', 
+        handler: function(event) {
+          console.log('Evento userDefined recibido:', event);
+          
+          // Verificar contexto para login automático
+          const context = event.context || event.message?.context || {};
+          checkAndPerformLogin(context);
+          
+          if (event.type === 'login' || (event.data && event.data.type === 'login')) {
+            const loginData = {
+              username: event.data?.username || event.username,
+              password: event.data?.password || event.password
+            };
+            
+            if (loginData.username && loginData.password) {
+              const customEvent = new CustomEvent('watson-login', { 
+                detail: loginData 
+              });
+              window.dispatchEvent(customEvent);
+            }
+          }
+        }
+      });
+      
+      // Escuchar cuando Watson envía una respuesta (aquí es cuando las variables ya están capturadas)
+      instance.on({
+        type: 'response',
+        handler: function(event) {
+          console.log('📤 Respuesta de Watson recibida:', event);
+          
+          // Detectar si el bot está preguntando por username o password
+          const botMessage = event.output?.generic?.[0]?.text || 
+                            event.message?.output?.generic?.[0]?.text ||
+                            event.output?.text ||
+                            event.message?.text ||
+                            event.output?.generic?.[0]?.title ||
+                            '';
+          
+          console.log('💬 Mensaje del bot extraído:', botMessage);
+          
+          if (botMessage) {
+            detectLoginPrompt(botMessage);
+            lastBotMessage = botMessage;
+          }
+          
+          // Verificar contexto después de que Watson responde
+          const context = event.context || 
+                         event.message?.context || 
+                         event.output?.context ||
+                         {};
+          
+          console.log('📦 Contexto completo:', context);
+          
+          // Verificar si hay username y password en el contexto
+          checkAndPerformLogin(context);
+        }
+      });
+      
+      // Escuchar también cuando el bot muestra un mensaje (alternativa)
+      instance.on({
+        type: 'message',
+        handler: function(event) {
+          console.log('📨 Evento message recibido:', event);
+          
+          // Detectar mensaje del bot
+          const botMessage = event.output?.generic?.[0]?.text || 
+                            event.message?.output?.generic?.[0]?.text ||
+                            event.output?.text ||
+                            '';
+          
+          if (botMessage) {
+            console.log('💬 Mensaje del bot (message event):', botMessage);
+            detectLoginPrompt(botMessage);
+          }
+          
+          // Detectar mensaje del usuario
+          const userMessage = event.input?.text || 
+                             event.message?.input?.text ||
+                             event.text ||
+                             '';
+          
+          if (userMessage) {
+            console.log('👤 Mensaje del usuario (message event):', userMessage);
+            processUserMessageForLogin(userMessage);
+          }
+        }
+      });
+      
+      // --BY SHE: Escuchar eventos de agregar al carrito desde Watson
+      // Cuando el usuario hace clic en "Agregar al carrito de compras"
+      instance.on({ 
+        type: 'customResponse', 
+        handler: function(event) {
+          console.log('📦 Evento customResponse recibido:', event);
+          // --BY SHE: Verificar si el evento es de tipo 'add-to-cart'
+          if (event.data && event.data.type === 'add-to-cart') {
+            // --BY SHE: Extraer datos del producto del evento de Watson
+            const carritoData = {
+              action: 'add-to-cart',
+              productoId: event.data.productoId || event.data.idProducto || event.data.id,
+              cantidad: event.data.cantidad,
+              nombreProducto: event.data.nombreProducto || event.data.nombre,
+              precio: event.data.precio || event.data.precioUnitario
+            };
+            
+            // --BY SHE: Validar que tenemos productoId y cantidad antes de enviar
+            if (carritoData.productoId && carritoData.cantidad) {
+              // --BY SHE: Disparar evento personalizado del DOM para que Angular lo escuche
+              const customEvent = new CustomEvent('watson-add-to-cart', { 
+                detail: carritoData 
+              });
+              window.dispatchEvent(customEvent);
+            }
+          }
+        }
+      });
+      
+      // --BY SHE: Escuchar cuando el usuario envía un mensaje - Múltiples tipos de eventos
+      const messageEventTypes = ['input', 'message', 'userDefined', 'response'];
+      
+      messageEventTypes.forEach(eventType => {
+        try {
+          instance.on({
+            type: eventType,
+            handler: function(event) {
+              console.log(`📨 EVENTO ${eventType.toUpperCase()} recibido:`, event);
+              
+              // Intentar obtener el contexto de Watson
+              const context = event.context || 
+                             event.message?.context || 
+                             event.context?.variables ||
+                             event.output?.context ||
+                             {};
+              
+              // Verificar si hay username y password en el contexto
+              checkAndPerformLogin(context);
+              
+              // --BY SHE: Extraer mensaje del usuario de múltiples formas
+              const userMessage = event.input?.text || 
+                                 event.message?.input?.text || 
+                                 event.message?.text ||
+                                 event.text || 
+                                 event.value?.text ||
+                                 event.value?.label ||
+                                 event.value ||
+                                 '';
+              
+              console.log(`💬 Mensaje del usuario (${eventType}):`, userMessage);
+              console.log(`🔍 Estado actual - waitingForUsername: ${waitingForUsername}, waitingForPassword: ${waitingForPassword}, pendingUsername: ${pendingUsername}`);
+              
+              // Procesar mensaje del usuario para login automático
+              if (userMessage && typeof userMessage === 'string') {
+                processUserMessageForLogin(userMessage);
+              }
+              
+              // --BY SHE: Detectar si el usuario escribió "Agregar a carrito" o "Seguir comprando"
+              if (userMessage && typeof userMessage === 'string' && 
+                  (userMessage.toLowerCase().includes('agregar a carrito') || 
+                   userMessage.toLowerCase().includes('seguir comprando'))) {
+                console.log('✅✅✅ Mensaje "Agregar a carrito" DETECTADO en', eventType.toUpperCase(), '!');
+                
+                // --BY SHE: Intentar obtener datos del contexto de múltiples formas
+                const context = event.context || 
+                               event.message?.context || 
+                               event.context?.variables ||
+                               {};
+                const variables = context.variables || context || {};
+                
+                console.log('📦 Context completo:', context);
+                console.log('📦 Variables disponibles:', variables);
+                console.log('📦 Todas las claves de variables:', Object.keys(variables));
+                
+                // --BY SHE: Construir datos del carrito desde el contexto
+                // Intentar múltiples formatos de variables
+                const carritoData = {
+                  action: 'add-to-cart',
+                  productoId: 
+                    // Formato exacto: "25 body.idProducto" (con espacio)
+                    variables['25 body.idProducto'] || 
+                    context['25 body.idProducto'] ||
+                    // Formato alternativo sin espacio
+                    variables['25.body.idProducto'] ||
+                    context['25.body.idProducto'] ||
+                    // Formato step result
+                    variables['step_25_result_1']?.body?.idProducto ||
+                    context['step_25_result_1']?.body?.idProducto ||
+                    // Formatos alternativos
+                    variables['idProducto'] ||
+                    variables['productoId'] ||
+                    null,
+                  cantidad: 
+                    variables['123'] || 
+                    variables[123] || 
+                    context['123'] || 
+                    context[123] ||
+                    variables['cantidad'] ||
+                    context['cantidad'] ||
+                    '1',
+                  nombreProducto: 
+                    variables['25 body.nombreProducto'] || 
+                    context['25 body.nombreProducto'] ||
+                    variables['25.body.nombreProducto'] ||
+                    context['25.body.nombreProducto'] ||
+                    variables['step_25_result_1']?.body?.nombreProducto ||
+                    context['step_25_result_1']?.body?.nombreProducto ||
+                    variables['nombreProducto'] ||
+                    'Producto',
+                  precio: 
+                    variables['25 body.precioUnitario'] || 
+                    context['25 body.precioUnitario'] ||
+                    variables['25.body.precioUnitario'] ||
+                    context['25.body.precioUnitario'] ||
+                    variables['step_25_result_1']?.body?.precioUnitario ||
+                    context['step_25_result_1']?.body?.precioUnitario ||
+                    variables['precio'] ||
+                    variables['precioUnitario'] ||
+                    null
+                };
+                
+                console.log('🛒 Datos del carrito construidos:', carritoData);
+                
+                // --BY SHE: Si tenemos productoId y cantidad, enviar evento
+                if (carritoData.productoId && carritoData.cantidad) {
+                  const customEvent = new CustomEvent('watson-add-to-cart', { 
+                    detail: carritoData 
+                  });
+                  window.dispatchEvent(customEvent);
+                  console.log('✅✅✅ Evento watson-add-to-cart ENVIADO al frontend!');
+                } else {
+                  console.warn('⚠️⚠️⚠️ No se pudieron obtener productoId o cantidad:', carritoData);
+                  console.warn('⚠️ productoId:', carritoData.productoId);
+                  console.warn('⚠️ cantidad:', carritoData.cantidad);
+                  console.warn('⚠️ Todas las variables disponibles:', variables);
+                }
+              }
+            }
+          });
+          console.log(`✅ Listener de ${eventType.toUpperCase()} registrado correctamente`);
+        } catch (error) {
+          console.error(`❌ Error al registrar listener de ${eventType}:`, error);
+        }
+      });
+      
+      // --BY SHE: Escuchar múltiples tipos de eventos para debugging
+      // Intentar capturar eventos cuando se selecciona una opción
+      const eventTypes = ['optionSelected', 'userDefined', 'message', 'response'];
+      
+      eventTypes.forEach(eventType => {
+        instance.on({
+          type: eventType,
+          handler: function(event) {
+            console.log(`🔍 Evento ${eventType} recibido:`, event);
+            
+            // --BY SHE: Si es un evento de opción seleccionada, procesarlo
+            if (eventType === 'optionSelected') {
+              const optionText = event.value?.text || event.value?.label || event.value || '';
+              console.log('📝 Texto de opción detectado:', optionText);
+              
+              if (optionText.toLowerCase().includes('agregar a carrito') || 
+                  optionText.toLowerCase().includes('seguir comprando')) {
+                console.log('✅ Opción "Agregar a carrito" detectada!');
+              }
+            }
+          }
+        });
+      });
+      
+      // --BY SHE: También escuchar cuando se hace clic en opciones/botones (alternativa)
+      instance.on({
+        type: 'optionSelected',
+        handler: function(event) {
+          console.log('✅ Opción seleccionada (optionSelected):', event);
+          
+          // --BY SHE: Detectar si se seleccionó "Agregar a carrito" o "Seguir comprando"
+          const optionText = event.value?.text || event.value?.label || event.value || '';
+          const isAgregarCarrito = optionText.toLowerCase().includes('agregar a carrito') || 
+                                   optionText.toLowerCase().includes('seguir comprando');
+          
+          if (isAgregarCarrito) {
+            // --BY SHE: Intentar obtener datos del contexto de Watson o del evento
+            let carritoData = {
+              action: 'add-to-cart',
+              productoId: null,
+              cantidad: null,
+              nombreProducto: null,
+              precio: null
+            };
+            
+            // --BY SHE: Si el evento tiene datos en value (objeto), usarlos
+            if (event.value && typeof event.value === 'object' && event.value.type === 'add-to-cart') {
+              carritoData = {
+                action: 'add-to-cart',
+                productoId: event.value.productoId || event.value.idProducto || event.value.id,
+                cantidad: event.value.cantidad,
+                nombreProducto: event.value.nombreProducto || event.value.nombre,
+                precio: event.value.precio || event.value.precioUnitario
+              };
+            } else {
+              // --BY SHE: Intentar obtener datos del contexto de la conversación
+              // Watson puede tener las variables disponibles en el contexto
+              const context = event.context || {};
+              const variables = context.variables || {};
+              
+              // --BY SHE: Log completo del evento para debugging
+              console.log('Evento completo de Watson:', event);
+              console.log('Context:', context);
+              console.log('Variables disponibles:', variables);
+              
+              // --BY SHE: Buscar variables con el formato exacto de Watson
+              // Formato: "25 body.idProducto" (con espacio entre número y "body")
+              // Las variables de respuestas de API se acceden así en el contexto
+              
+              // --BY SHE: Intentar acceder directamente con el formato exacto
+              // Formato: variables['25 body.idProducto'] o context['25 body.idProducto']
+              carritoData.productoId = 
+                // Formato exacto como aparece en Watson: "25 body.idProducto" (con espacio)
+                variables['25 body.idProducto'] || 
+                context['25 body.idProducto'] ||
+                // Formato alternativo sin espacio (por si acaso)
+                variables['25.body.idProducto'] || 
+                context['25.body.idProducto'] ||
+                // Formato step result (por si está almacenado así)
+                variables['step_25_result_1']?.body?.idProducto ||
+                context['step_25_result_1']?.body?.idProducto ||
+                // Formatos alternativos
+                variables['idProducto'] || 
+                variables['productoId'] ||
+                event.message?.context?.variables?.['25 body.idProducto'] ||
+                null;
+              
+              carritoData.cantidad = 
+                // Variable de cantidad (puede ser "123" o el nombre de la variable)
+                variables['123'] || 
+                variables[123] || // Como número
+                variables['cantidad'] || 
+                variables['cantidadUsuario'] ||
+                context['123'] ||
+                context[123] ||
+                event.message?.context?.variables?.['123'] ||
+                '1';
+              
+              carritoData.nombreProducto = 
+                // Formato exacto: "25 body.nombreProducto" (con espacio)
+                variables['25 body.nombreProducto'] || 
+                context['25 body.nombreProducto'] ||
+                // Formato alternativo
+                variables['25.body.nombreProducto'] ||
+                context['25.body.nombreProducto'] ||
+                variables['step_25_result_1']?.body?.nombreProducto ||
+                context['step_25_result_1']?.body?.nombreProducto ||
+                variables['nombreProducto'] ||
+                event.message?.context?.variables?.['25 body.nombreProducto'] ||
+                'Producto';
+              
+              carritoData.precio = 
+                // Formato exacto: "25 body.precioUnitario" (con espacio)
+                variables['25 body.precioUnitario'] || 
+                context['25 body.precioUnitario'] ||
+                // Formato alternativo
+                variables['25.body.precioUnitario'] ||
+                context['25.body.precioUnitario'] ||
+                variables['step_25_result_1']?.body?.precioUnitario ||
+                context['step_25_result_1']?.body?.precioUnitario ||
+                variables['precio'] ||
+                variables['precioUnitario'] ||
+                event.message?.context?.variables?.['25 body.precioUnitario'] ||
+                null;
+              
+              // --BY SHE: Log de los datos encontrados
+              console.log('Datos extraídos del contexto:', carritoData);
+            }
+            
+            // --BY SHE: Si tenemos productoId y cantidad, enviar evento
+            if (carritoData.productoId && carritoData.cantidad) {
+              const customEvent = new CustomEvent('watson-add-to-cart', { 
+                detail: carritoData 
+              });
+              window.dispatchEvent(customEvent);
+            } else {
+              console.warn('No se pudieron obtener los datos del producto desde Watson:', carritoData);
+            }
+          } else if (event.value && typeof event.value === 'object' && event.value.type === 'add-to-cart') {
+            // --BY SHE: Si el value tiene el formato correcto, usarlo directamente
+            const carritoData = {
+              action: 'add-to-cart',
+              productoId: event.value.productoId || event.value.idProducto || event.value.id,
+              cantidad: event.value.cantidad,
+              nombreProducto: event.value.nombreProducto || event.value.nombre,
+              precio: event.value.precio || event.value.precioUnitario
+            };
+            
+            if (carritoData.productoId && carritoData.cantidad) {
+              const customEvent = new CustomEvent('watson-add-to-cart', { 
+                detail: carritoData 
+              });
+              window.dispatchEvent(customEvent);
+            }
+          }
+        }
+      });
+    }
+  };
+  
+  console.log('📝 Script de Watson Assistant iniciando carga...');
+  setTimeout(function(){
+    console.log('⏰ Timeout ejecutado, cargando script de Watson...');
+    const t=document.createElement('script');
+    t.src="https://web-chat.global.assistant.watson.appdomain.cloud/versions/" + (window.watsonAssistantChatOptions.clientVersion || 'latest') + "/WatsonAssistantChatEntry.js";
+    t.onload = function() {
+      console.log('✅ Script de Watson Assistant cargado correctamente');
+    };
+    t.onerror = function() {
+      console.error('❌ Error al cargar script de Watson Assistant');
+    };
+    document.head.appendChild(t);
+    console.log('📄 Script agregado al head');
+  });
+  
+  // Detector de login desde el DOM del chatbot (solución alternativa)
+  document.addEventListener('DOMContentLoaded', function() {
+    console.log('📄 DOM cargado, configurando detector de login desde DOM');
+    
+    // Variables para login desde DOM
+    let domPendingUsername = null;
+    let domWaitingForUsername = false;
+    let domWaitingForPassword = false;
+    let lastProcessedMessage = '';
+    
+    // Observer para detectar mensajes del chatbot
+    const chatObserver = new MutationObserver(function(mutations) {
+      mutations.forEach(function(mutation) {
+        mutation.addedNodes.forEach(function(node) {
+          if (node.nodeType === 1) { // Element node
+            // Buscar mensajes del bot
+            const botMessages = node.querySelectorAll ? 
+              Array.from(node.querySelectorAll('[class*="assistant"], [class*="bot"], [class*="watson"]')) : [];
+            
+            botMessages.forEach(function(botMsg) {
+              let text = (botMsg.textContent || botMsg.innerText || '').trim();
+              
+              // Limpiar texto: remover "thekingmoss- IA said", "You said", etc.
+              text = text.replace(/^thekingmoss- IA said/i, '').trim();
+              text = text.replace(/^You said/i, '').trim();
+              text = text.replace(/^.*said/i, '').trim();
+              
+              if (text && text !== lastProcessedMessage) {
+                console.log('🤖 Mensaje del bot detectado (DOM):', text);
+                
+                // Detectar si pregunta por username
+                const lowerText = text.toLowerCase();
+                if (lowerText.includes('usuario') || lowerText.includes('username') || 
+                    lowerText.includes('nombre de usuario') || lowerText.includes('ingrese su nombre')) {
+                  domWaitingForUsername = true;
+                  domWaitingForPassword = false;
+                  domPendingUsername = null;
+                  console.log('🔐 Bot preguntó por username (DOM), esperando respuesta...');
+                }
+                
+                // Detectar si pregunta por password
+                if (lowerText.includes('contraseña') || lowerText.includes('password') || 
+                    lowerText.includes('clave') || lowerText.includes('ingrese su contraseña')) {
+                  domWaitingForPassword = true;
+                  domWaitingForUsername = false;
+                  console.log('🔐 Bot preguntó por password (DOM), esperando respuesta...');
+                }
+                
+                lastProcessedMessage = text;
+              }
+            });
+            
+            // Buscar mensajes del usuario
+            const userMessages = node.querySelectorAll ? 
+              Array.from(node.querySelectorAll('[class*="user"], [class*="sent"], [class*="outgoing"]')) : [];
+            
+            userMessages.forEach(function(userMsg) {
+              let text = (userMsg.textContent || userMsg.innerText || '').trim();
+              
+              // Limpiar texto: remover "You said", "thekingmoss- IA said", etc.
+              // Manejar casos con y sin espacio después de "said"
+              text = text.replace(/^You\s+said\s*/i, '').trim();
+              text = text.replace(/^thekingmoss-?\s*IA\s+said\s*/i, '').trim();
+              text = text.replace(/^.*?\bsaid\s*/i, '').trim();
+              
+              // Si aún contiene "said", intentar extraer solo la parte después
+              if (text.includes('said')) {
+                const parts = text.split(/said/i);
+                if (parts.length > 1) {
+                  text = parts[parts.length - 1].trim();
+                }
+              }
+              
+              if (text && text.length > 0 && !text.includes('Type something') && !text.toLowerCase().includes('said')) {
+                console.log('👤 Mensaje del usuario detectado (DOM) - Original:', userMsg.textContent, 'Limpiado:', text);
+                
+                // Si estamos esperando username
+                if (domWaitingForUsername && !domPendingUsername) {
+                  domPendingUsername = text;
+                  domWaitingForUsername = false;
+                  console.log('✅ Username capturado (DOM):', domPendingUsername);
+                }
+                // Si estamos esperando password y ya tenemos username
+                else if (domWaitingForPassword && domPendingUsername) {
+                  const password = text;
+                  console.log('✅ Password capturado (DOM), haciendo login...');
+                  
+                  // Disparar evento de login
+                  const customEvent = new CustomEvent('watson-login', { 
+                    detail: {
+                      username: domPendingUsername.trim(),
+                      password: password.trim()
+                    }
+                  });
+                  
+                  console.log('🚀 Disparando evento watson-login (DOM):', customEvent.detail);
+                  window.dispatchEvent(customEvent);
+                  
+                  // Limpiar estado
+                  domPendingUsername = null;
+                  domWaitingForUsername = false;
+                  domWaitingForPassword = false;
+                }
+              }
+            });
+          }
+        });
+      });
+    });
+    
+    // Observar el body para cambios en el chatbot
+    if (document.body) {
+      chatObserver.observe(document.body, {
+        childList: true,
+        subtree: true
+      });
+      console.log('👀 Observer de DOM configurado para detectar login');
+    }
+  });
+  
+  // --BY SHE: SOLUCIÓN DIRECTA - Solo detectar cuando el usuario envía "Agregar a carrito" o "Pagar"
+  document.addEventListener('DOMContentLoaded', function() {
+    console.log('📄 DOM cargado, configurando detector de "Agregar a carrito"');
+    
+    let lastProcessedTimestamp = 0; // Para evitar procesar el mismo mensaje dos veces
+    const DEBOUNCE_TIME = 3000; // 3 segundos entre procesamientos (aumentado para evitar duplicados)
+    let lastProcessedMessage = ''; // Para evitar procesar el mismo mensaje exacto
+    
+    const observer = new MutationObserver(function(mutations) {
+      mutations.forEach(function(mutation) {
+        mutation.addedNodes.forEach(function(node) {
+          if (node.nodeType === 1) { // Element node
+            // --BY SHE: Buscar específicamente mensajes del USUARIO (no del bot)
+            // Los mensajes del usuario suelen tener clases como "user", "sent", "outgoing"
+            const isUserMessage = node.querySelector && (
+              node.querySelector('[class*="user"]') ||
+              node.querySelector('[class*="sent"]') ||
+              node.querySelector('[class*="outgoing"]') ||
+              node.classList.contains('user') ||
+              node.classList.contains('sent') ||
+              node.classList.contains('outgoing')
+            );
+            
+            // --BY SHE: También buscar si el nodo mismo es un mensaje del usuario
+            const nodeClasses = node.className || '';
+            const nodeClassStr = typeof nodeClasses === 'string' ? nodeClasses : String(nodeClasses);
+            const isUserMessageNode = nodeClassStr.includes('user') || 
+                                     nodeClassStr.includes('sent') || 
+                                     nodeClassStr.includes('outgoing');
+            
+            if (isUserMessage || isUserMessageNode) {
+              const text = node.textContent || node.innerText || '';
+              const cleanText = text.trim().toLowerCase();
+              
+              // --BY SHE: Solo procesar si el mensaje del usuario contiene "agregar a carrito", "pagar" o "seguir comprando"
+              // Y no es solo un número (para evitar que se dispare al ingresar cantidad)
+              // Y no es un mensaje del bot (que podría contener estas palabras)
+              const isAddToCartCommand = cleanText.includes('agregar a carrito') || 
+                                        cleanText.includes('pagar') ||
+                                        cleanText.includes('agregar al carrito') ||
+                                        cleanText.includes('seguir comprando');
+              
+              // --BY SHE: Verificar que no sea un mensaje del bot (que contiene palabras como "perfecto", "has elegido", "id:")
+              const isBotMessage = cleanText.includes('perfecto') ||
+                                  cleanText.includes('has elegido') ||
+                                  cleanText.includes('id:') ||
+                                  cleanText.includes('precio:') ||
+                                  cleanText.includes('agregando producto');
+              
+              // --BY SHE: Verificar que no sea el mismo mensaje que ya procesamos
+              const isNewMessage = text.trim() !== lastProcessedMessage;
+              
+              if (isAddToCartCommand && 
+                  !isBotMessage && // No es un mensaje del bot
+                  !/^\d+$/.test(text.trim()) && // No es solo un número
+                  isNewMessage &&
+                  (Date.now() - lastProcessedTimestamp) > DEBOUNCE_TIME) {
+                
+                // --BY SHE: Determinar el tipo de comando
+                let commandType = 'Agregar a carrito';
+                if (cleanText.includes('pagar')) {
+                  commandType = 'Pagar';
+                } else if (cleanText.includes('seguir comprando')) {
+                  commandType = 'Seguir comprando';
+                }
+                
+                console.log(`✅✅✅ Mensaje del USUARIO "${commandType}" detectado!`);
+                lastProcessedTimestamp = Date.now();
+                lastProcessedMessage = text.trim(); // Guardar el mensaje procesado
+                
+                // --BY SHE: Buscar el mensaje MÁS RECIENTE del chatbot que contiene el ID y cantidad
+                // El chatbot muestra: "Perfecto, has elegido comprar 111 🌿 Musgo... ID:22"
+                const allMessages = document.querySelectorAll('[class*="message"], [class*="chat"], [class*="bubble"], [class*="assistant"]');
+                const messagesArray = Array.from(allMessages);
+                
+                // --BY SHE: Ordenar mensajes por posición en el DOM (los más recientes están al final)
+                // Y buscar solo mensajes del BOT (no del usuario)
+                let productoId = null;
+                let cantidad = null;
+                let nombreProducto = 'Producto';
+                let precio = null;
+                
+                // --BY SHE: Buscar desde el final hacia atrás (mensajes más recientes primero)
+                for (let i = messagesArray.length - 1; i >= 0; i--) {
+                  const msg = messagesArray[i];
+                  const msgText = msg.textContent || msg.innerText || '';
+                  
+                  // --BY SHE: Solo procesar mensajes del BOT (que contienen "Perfecto" o "ID:")
+                  if (msgText.includes('Perfecto') || msgText.includes('ID:')) {
+                    // --BY SHE: Buscar patrón "ID:XX" donde XX es el ID del producto
+                    const idMatch = msgText.match(/ID[:\s]*(\d+)/i);
+                    if (idMatch && !productoId) {
+                      productoId = parseInt(idMatch[1], 10);
+                      console.log('🔍 ID del producto encontrado:', productoId);
+                    }
+                    
+                    // --BY SHE: Buscar patrón de cantidad (número después de "comprar" o "elegido")
+                    // Ejemplo: "Perfecto, has elegido comprar 111 🌿"
+                    const cantidadMatch = msgText.match(/(?:comprar|elegido|compra)[\s]*(\d+)/i);
+                    if (cantidadMatch && !cantidad) {
+                      cantidad = parseInt(cantidadMatch[1], 10);
+                      console.log('🔍 Cantidad encontrada:', cantidad);
+                    }
+                    
+                    // --BY SHE: Buscar patrón de precio "S/. XX" o "Precio: S/. XX"
+                    const precioMatch = msgText.match(/Precio[:\s]*S\/\.\s*(\d+(?:\.\d+)?)/i);
+                    if (precioMatch && !precio) {
+                      precio = parseFloat(precioMatch[1]);
+                      console.log('🔍 Precio encontrado:', precio);
+                    }
+                    
+                    // --BY SHE: Buscar nombre del producto (después de cantidad y emoji, antes de "Por un" o "ID")
+                    // Ejemplo: "comprar 111 🌿 Musgo Rizado Deshidratado. Por un"
+                    const nombreMatch = msgText.match(/(?:comprar|elegido)[\s]*\d+\s*[^\s]*\s*([^Por]+?)(?:\s*Por un|\.\s*Por|ID|$)/i);
+                    if (nombreMatch && nombreProducto === 'Producto') {
+                      nombreProducto = nombreMatch[1].trim().replace(/\.$/, ''); // Quitar punto final
+                      console.log('🔍 Nombre del producto encontrado:', nombreProducto);
+                    }
+                    
+                    // --BY SHE: Si ya encontramos todo, salir del loop
+                    if (productoId && cantidad) {
+                      break;
+                    }
+                  }
+                }
+                
+                // --BY SHE: Si encontramos productoId y cantidad, enviar evento
+                if (productoId && cantidad) {
+                  const carritoData = {
+                    action: 'add-to-cart',
+                    productoId: productoId,
+                    cantidad: cantidad,
+                    nombreProducto: nombreProducto,
+                    precio: precio
+                  };
+                  
+                  console.log('🛒 Datos extraídos del DOM:', carritoData);
+                  
+                  // --BY SHE: Enviar evento al frontend
+                  const customEvent = new CustomEvent('watson-add-to-cart', { 
+                    detail: carritoData 
+                  });
+                  window.dispatchEvent(customEvent);
+                  console.log('✅✅✅ Evento watson-add-to-cart ENVIADO!');
+                } else {
+                  console.warn('⚠️ No se pudieron extraer productoId o cantidad del DOM');
+                  console.warn('⚠️ productoId:', productoId);
+                  console.warn('⚠️ cantidad:', cantidad);
+                }
+              }
+            }
+          }
+        });
+      });
+    });
+    
+    // Observar el body para cambios
+    if (document.body) {
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true
+      });
+      console.log('👀 Observer de DOM configurado para detectar "Agregar a carrito" SOLO en mensajes del usuario');
+    }
+  });
+</script>
+
+
+
+
+
+
+
+</body>
+
+</html>
+

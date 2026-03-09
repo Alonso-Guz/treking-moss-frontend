@@ -1,0 +1,85 @@
+<div class="container mt-4">
+  <!-- Encabezado: Título y botón -->
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="title">Lista de Pedidos</h3>
+    <button class="btn btn-success create-btn" (click)="abrirModal()">Nuevo Pedido</button>
+  </div>
+
+  <!-- Mensaje si no hay pedidos -->
+  <div *ngIf="!pedidos || pedidos.length === 0" class="alert alert-info">
+    No hay pedidos registrados.
+  </div>
+
+  <!-- Contenedor con bordes y sombra -->
+  <div class="table-container-full" *ngIf="pedidos && pedidos.length > 0">
+    <table class="table table-striped table-hover custom-table align-middle">
+      <thead class="table-dark">
+        <tr>
+          <th class="col-index">#</th>
+          <th class="col-id">ID</th>
+          <th>FECHA</th>
+          <th>TIPO ENTREGA</th>
+          <th>ESTADO</th>
+          <th>USUARIO</th>
+          <th>TOTAL</th>
+          <th>DETALLES</th>
+          <th>ACCIONES</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let pedido of pedidos; let i = index">
+          <td class="col-index">{{ i + 1 }}</td>
+          <td class="col-id">{{ pedido.pedidoId }}</td>
+          <td>{{ pedido.fechaPedido | date:'short' }}</td>
+          <td>{{ pedido.tipoEntrega | uppercase }}</td>
+          <td>
+            <span [ngClass]="{
+              'estado-badge': true,
+              'pagado': pedido.tipoEstadoPedido === EstadoPedido.PAGADO,
+              'generado': pedido.tipoEstadoPedido === EstadoPedido.GENERADO,
+              'enviando': pedido.tipoEstadoPedido === EstadoPedido.ENVIANDO,
+              'cancelado': pedido.tipoEstadoPedido === EstadoPedido.CANCELADO,
+              'recibido': pedido.tipoEstadoPedido === EstadoPedido.RECIBIDO
+            }">
+              <span class="badge-circle"></span>
+              {{ pedido.tipoEstadoPedido }}
+            </span>
+          </td>
+          <td>Usuario #{{ pedido.usuarioId }}</td>
+          <td>{{ calcularTotal(pedido) | soles }}</td>
+          <td>
+            <button class="btn btn-info" (click)="verDetalles(pedido)">
+              <i class="bi bi-eye-fill me-1"></i>
+              ({{ pedido.detalle.length || 0 }})
+            </button>
+          </td>
+          <td>
+            <button class="btn btn-warning me-2" (click)="editarPedido(pedido)">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-danger" (click)="eliminarPedido(pedido.pedidoId)">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Componentes modales -->
+<app-crear-ped
+  [pedidoSeleccionado]="pedidoSeleccionado"
+  (pedidoCreado)="cargarPedido()">
+</app-crear-ped>
+
+<app-detalle-ped
+  [pedido]="pedidoSeleccionado"
+  (onEditarDetalle)="actualizarDetalle($event)">
+</app-detalle-ped>
+
+<app-form-detalle
+  [pedido]="pedidoSeleccionado"
+  (onGuardarDetalle)="guardarDetalle($event)"
+  #modalFormDetalle>
+</app-form-detalle>

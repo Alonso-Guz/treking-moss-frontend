@@ -1,0 +1,209 @@
+// Fondo oscuro consistente con home
+.sobre-nosotros-hero {
+  height: 70vh;
+  background-image: url('../../../assets/images/sobre-nosotros.webp');
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(
+      to bottom,
+      rgba(10, 17, 40, 0.7),
+      rgba(15, 26, 61, 0.8)
+    );
+    z-index: 1;
+  }
+
+  .hero-content {
+    z-index: 2;
+    color: white;
+    max-width: 800px;
+    padding: 2rem;
+  }
+
+  h1 {
+    font-size: 3.5rem;
+    margin-bottom: 1rem;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  }
+
+  p {
+    font-size: 1.4rem;
+    margin-bottom: 2rem;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.7);
+  }
+}
+
+// Contenido principal
+.sobre-nosotros-content {
+  padding: 4rem 2rem;
+  background-color: #0a1128;
+  color: #e0e0e0;
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.story-card {
+  background: linear-gradient(135deg, #1f2937, #111827);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 3rem;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+  color: white;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+
+  h2 {
+    font-size: 2rem;
+    margin-bottom: 1.5rem;
+    color: #d1fae5; // Verde claro
+  }
+
+  p {
+    font-size: 1.1rem;
+    line-height: 1.8;
+    color: #e5e7eb;
+  }
+}
+
+// Valores
+.values-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+  margin-bottom: 3rem;
+
+  @media (max-width: 992px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.value-card {
+  border-radius: 12px;
+  padding: 1.5rem;
+  text-align: center;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+  transition: all 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(5px);
+
+  &:hover {
+    transform: translateY(-8px);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  .icon-green {
+    font-size: 2.5rem;
+    margin-bottom: 0.5rem;
+    transition: transform 0.3s ease;
+  }
+
+  h3 {
+    color: white;
+    margin: 1rem 0;
+  }
+
+  p {
+    color: #e5e7eb;
+    font-size: 0.95rem;
+  }
+}
+
+// Colores específicos por valor
+.value-card:nth-child(1) { // Sostenibilidad
+  background: linear-gradient(135deg, #059669, #047857);
+  .icon-green { color: #d1fae5; }
+  &:hover { .icon-green { transform: scale(1.2); } }
+}
+
+.value-card:nth-child(2) { // Calidad
+  background: linear-gradient(135deg, #0284C7, #0369A1);
+  .icon-green { color: #bfdbfe; }
+  &:hover { .icon-green { transform: scale(1.2); } }
+}
+
+.value-card:nth-child(3) { // Diseño
+  background: linear-gradient(135deg, #7C3AED, #6D28D9);
+  .icon-green { color: #ddd6fe; }
+  &:hover { .icon-green { transform: scale(1.2); } }
+}   
+
+// Equipo
+.team-section {
+  text-align: center;
+  margin: 4rem 0;
+
+  h2 {
+    font-size: 2.2rem;
+    color: white;
+    margin-bottom: 1.5rem;
+  }
+
+  p {
+    color: #bbb;
+    font-size: 1.1rem;
+    margin-bottom: 2rem;
+  }
+}
+
+.team-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.team-member {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 1.5rem;
+  color: white;
+  transition: transform 0.3s ease;
+  text-align: center;
+
+  &:hover {
+    transform: translateY(-5px);
+    background-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .avatar {
+    width: 80px;
+    height: 80px;
+    background-color: #4caf50;
+    color: white;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.8rem;
+    font-weight: bold;
+    margin: 0 auto 1rem;
+  }
+
+  h4 {
+    font-size: 1.3rem;
+    margin: 0.5rem 0;
+  }
+
+  p {
+    font-size: 0.9rem;
+    color: #aaa;
+  }
+}
